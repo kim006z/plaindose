@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>PlainDose — read the label, not the fine print</title>
+<meta name="description" content="Turn an over-the-counter medicine label into a plain-language plan, and check a list of medicines against each other." />
+<link rel="stylesheet" href="src/style.css" />
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M32 12v40M20 20h24M20 32h24M20 44h24' stroke='%23fff' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" width="28" height="28"><rect width="32" height="32" rx="8" fill="#0f766e"/><path d="M16 6v20M9 11h14M9 16h14M9 21h14" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/></svg>
+    </span>
+    <div>
+      <h1>PlainDose</h1>
+      <p class="tagline">Read the label, not the fine print.</p>
+    </div>
+  </div>
+  <div class="topbar-actions">
+    <button id="btn-settings" class="ghost" type="button" aria-expanded="false" aria-controls="settings">AI settings</button>
+    <button id="btn-print" class="ghost" type="button">Print plan</button>
+  </div>
+</header>
+
+<main id="main" class="layout">
+  <section class="panel input-panel" aria-labelledby="input-title">
+    <h2 id="input-title">1. Paste a medicine label</h2>
+    <p class="hint">Copy the <strong>Directions</strong> and <strong>Warnings</strong> text, or the whole side of the box.</p>
+    <textarea id="label-text" spellcheck="false" aria-describedby="input-hint" rows="10"
+      placeholder="Tylenol Extra Strength&#10;Active ingredient: Acetaminophen 500 mg&#10;Directions: take 2 tablets every 6 hours while symptoms last.&#10;Do not take more than 6 tablets in 24 hours."></textarea>
+    <p id="input-hint" class="hint small">Nothing you paste leaves this page unless you press the AI button.</p>
+
+    <div class="row wrap">
+      <button id="btn-parse" class="primary" type="button">Read this label</button>
+      <button id="btn-clear" class="ghost" type="button">Clear</button>
+    </div>
+
+    <h3>Try a sample label</h3>
+    <div id="samples" class="chips"></div>
+
+    <div id="settings" class="settings" hidden>
+      <h3>AI explanation (optional)</h3>
+      <p class="hint small">PlainDose reads labels offline. To rewrite the plan in your own words and language, add a free Google AI Studio key. The key stays in this tab.</p>
+      <label for="api-key">Google AI Studio key</label>
+      <div class="row">
+        <input id="api-key" type="password" autocomplete="off" placeholder="AIza…" />
+        <button id="btn-save-key" class="ghost" type="button">Save key</button>
+      </div>
+      <label for="lang">Explain in</label>
+      <select id="lang">
+        <option value="English">English</option>
+        <option value="Korean">한국어</option>
+        <option value="Spanish">Español</option>
+        <option value="Vietnamese">Tiếng Việt</option>
+        <option value="Tagalog">Tagalog</option>
+      </select>
+      <p id="key-state" class="hint small">No key saved.</p>
+    </div>
+  </section>
+
+  <section class="panel result-panel" aria-labelledby="result-title" aria-live="polite">
+    <h2 id="result-title">2. Your plan</h2>
+    <div id="empty-state" class="empty">
+      <p><strong>No label read yet.</strong></p>
+      <p class="hint">Paste a label on the left, or press a sample to see how a 500 mg pain reliever with a 3,000 mg daily limit becomes four doses and one clear warning.</p>
+    </div>
+
+    <article id="card" class="card" hidden>
+      <header class="card-head">
+        <div>
+          <h3 id="med-name">—</h3>
+          <p id="med-ingredient" class="sub">—</p>
+        </div>
+        <span id="med-confidence" class="badge">—</span>
+      </header>
+
+      <ul id="plain-list" class="plain"></ul>
+
+      <div id="timeline-wrap">
+        <h4>Your day</h4>
+        <ol id="timeline" class="timeline"></ol>
+        <p id="timeline-notes" class="hint small"></p>
+      </div>
+
+      <div id="flags-wrap">
+        <h4>Check this</h4>
+        <ul id="flags" class="flags"></ul>
+      </div>
+
+      <div id="ai-wrap" class="ai" hidden>
+        <h4>AI explanation <span id="ai-lang" class="badge soft"></span></h4>
+        <p id="ai-text" class="ai-text"></p>
+      </div>
+
+      <div id="ask-wrap">
+        <h4>Ask a pharmacist</h4>
+        <ul id="ask" class="ask"></ul>
+      </div>
+
+      <footer class="card-foot">
+        <button id="btn-add" class="primary" type="button">Add to my medicines</button>
+        <button id="btn-ai" class="ghost" type="button">Explain with AI</button>
+        <button id="btn-copy" class="ghost" type="button">Copy plan</button>
+      </footer>
+    </article>
+
+    <aside id="list-panel" class="list-panel" hidden>
+      <h3>My medicines <span id="list-count" class="badge soft">0</span></h3>
+      <ul id="med-list" class="med-list"></ul>
+      <div id="list-summary" class="list-summary"></div>
+      <button id="btn-clear-list" class="ghost small-btn" type="button">Clear list</button>
+    </aside>
+  </section>
+</main>
+
+<footer class="footer">
+  <p><strong>PlainDose is an information tool, not medical advice.</strong> It reads the words on a package and compares them with published over-the-counter limits. It cannot see your health record. When anything here looks wrong for you, ask a pharmacist — that conversation is free in most pharmacies.</p>
+  <p class="hint small">Built for SLAY HACKS 2026. Engine and tests are open source.</p>
+</footer>
+
+<script src="src/engine.js"></script>
+<script src="data/samples.js"></script>
+<script src="src/app.js"></script>
+</body>
+</html>
