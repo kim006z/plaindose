@@ -244,6 +244,8 @@
         if (!res.ok) {
           const detail = await res.text();
           lastError = new Error(`AI request failed (${res.status}): ${detail.slice(0, 160)}`);
+          // a busy or rate-limited model is worth retrying on the next one
+          if (res.status === 429 || res.status >= 500) continue;
           break;
         }
         const data = await res.json();
