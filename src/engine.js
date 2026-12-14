@@ -349,10 +349,13 @@
       });
     });
     hits.sort((a, b) => a.index - b.index);
-    // one entry per ingredient: the earliest mention that carries a strength,
-    // otherwise the earliest mention at all
+    // A word in the warnings ("ask a doctor before use if you take aspirin") is
+    // not an active ingredient. Keep only mentions that carry a strength, unless
+    // the label gives no strength anywhere near a name.
+    const withStrength = hits.filter((h) => h.mg != null);
+    const pool = withStrength.length ? withStrength : hits;
     const byKey = new Map();
-    hits.forEach((h) => {
+    pool.forEach((h) => {
       const current = byKey.get(h.key);
       if (!current) { byKey.set(h.key, h); return; }
       if (current.mg == null && h.mg != null) byKey.set(h.key, h);

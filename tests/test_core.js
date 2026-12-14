@@ -571,5 +571,22 @@ Warnings: Do not use with any other product containing acetaminophen. May cause 
     ok(text.indexOf('3,000 mg') >= 0);
   });
 
+  test('does not treat a word in the warnings as an active ingredient', () => {
+    const med = PD.parseLabel('Coumadin (Warfarin Sodium) 5 mg\nDirections: take 1 tablet once daily.\nWarnings: Ask a doctor before use if you take aspirin or an NSAID.');
+    eq(med.ingredients.length, 1);
+    eq(med.ingredients[0].key, 'warfarin');
+  });
+
+  test('a lone blood thinner is not flagged against itself', () => {
+    const med = PD.parseLabel('Coumadin (Warfarin Sodium) 5 mg\nDirections: take 1 tablet once daily.\nWarnings: Ask a doctor before use if you take aspirin or an NSAID.');
+    notOk(PD.checkPlan([med]).flags.some((f) => f.code === 'bleeding'));
+  });
+
+  test('still finds aspirin when it is printed with a strength', () => {
+    const med = PD.parseLabel('Bayer Aspirin 81 mg\nTake 1 tablet daily.');
+    eq(med.ingredients[0].key, 'aspirin');
+    close(med.ingredients[0].mg, 81);
+  });
+
   globalThis.__plaindoseResults = { results, passed, failed, total: passed + failed };
 })();
