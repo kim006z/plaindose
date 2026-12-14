@@ -478,7 +478,8 @@
     const ingredient = found.length ? found[0].key : detectIngredient(text);
     const ingredientInfo = ingredient ? INGREDIENTS[ingredient] : null;
     if (!ingredient) notes.push('Could not find a known active ingredient on this label.');
-    if (found.length > 1) notes.push(`${found.length} active ingredients on this label — the plan covers each one.`);
+    const info = [];
+    if (found.length > 1) info.push(`${found.length} active ingredients on this label — the plan covers each one.`);
 
     let strength = parseStrength(text);
     if (!strength && found.length && found[0].mg != null) {
@@ -545,6 +546,7 @@
       duration,
       warnings,
       notes,
+      info,
       confidence: notes.length === 0 ? 'high' : notes.length <= 2 ? 'medium' : 'low',
       raw: text,
     };
@@ -631,8 +633,11 @@
   // ---------------------------------------------------------------- safety checks
 
   function comma(n) {
-    const rounded = Math.round(n);
-    return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    if (!isFinite(n)) return String(n);
+    const value = Math.abs(n - Math.round(n)) > 1e-9 ? Math.round(n * 10) / 10 : Math.round(n);
+    const [whole, frac] = String(value).split('.');
+    const spaced = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return frac ? `${spaced}.${frac}` : spaced;
   }
 
   function severityRank(s) {
@@ -851,7 +856,12 @@
       out.push(`Take it up to ${Math.round(freq.perDay)} times a day.`);
     }
 
-    if (med.perDoseMg && med.effectivePerDay) {
+    if (multi && (med.ingredients || []).length) {
+      const first = med.ingredients[0];
+      if (first.dailyMg != null) {
+        out.push(`That is up to ${comma(first.dailyMg)} mg of ${INGREDIENTS[first.key].label.toLowerCase()} in a day.`);
+      }
+    } else if (med.perDoseMg && med.effectivePerDay) {
       out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
     }
 
