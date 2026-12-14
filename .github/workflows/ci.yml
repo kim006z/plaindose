@@ -1,0 +1,20 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install QuickJS
+        run: pip install quickjs
+      - name: Run 78 engine tests
+        run: python3 tests/run_tests.py
+      - name: Check the page references every asset
+        run: python3 -c "import pathlib,sys;h=pathlib.Path('index.html').read_text(encoding='utf-8');m=[a for a in ['src/engine.js','src/app.js','src/style.css','data/samples.js'] if a not in h];print('missing',m) if m else print('assets wired');sys.exit(1 if m else 0)"
