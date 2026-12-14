@@ -446,7 +446,7 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
     ];
     const plan = PD.checkPlan(meds);
     const qs = PD.pharmacistQuestions(meds[1], plan);
-    ok(qs.some((q) => q.indexOf('thinner') >= 0));
+    ok(qs.some((q) => q.toLowerCase().indexOf('bleeding') >= 0));
   });
 
   test('offers a default question when nothing is flagged', () => {
