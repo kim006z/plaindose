@@ -193,7 +193,7 @@
 
   // ------------------------------------------------------------------ AI explanation
 
-  const MODELS = ['gemini-3.5-flash', 'gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  const MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
 
   function buildPrompt(med, summary, lang) {
     return [
@@ -233,6 +233,7 @@
     const summary = PD.plainSummary(med);
     const prompt = buildPrompt(med, summary, state.lang);
     let lastError = null;
+    let firstError = null;
     for (const model of MODELS) {
       try {
         const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(state.apiKey)}`, {
@@ -240,10 +241,11 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 400 } }),
         });
-        if (res.status === 404) { lastError = new Error(`model ${model} not found`); continue; }
+        if (res.status === 404) { lastError = new Error(`model ${model} not found`); if (!firstError) firstError = lastError; continue; }
         if (!res.ok) {
           const detail = await res.text();
           lastError = new Error(`AI request failed (${res.status}): ${detail.slice(0, 160)}`);
+          if (!firstError) firstError = lastError;
           // a busy or rate-limited model is worth retrying on the next one
           if (res.status === 429 || res.status >= 500) continue;
           break;
@@ -259,7 +261,8 @@
         lastError = err;
       }
     }
-    box.textContent = `Could not write the AI version: ${lastError ? lastError.message : 'unknown error'}. The plain summary above still applies.`;
+    const shown = firstError || lastError;
+    box.textContent = `Could not write the AI version: ${shown ? shown.message : 'unknown error'}. The plain summary above still applies.`;
     state.aiText = '';
   }
 
