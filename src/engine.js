@@ -316,6 +316,50 @@
     return null;
   }
 
+  /**
+   * Every active ingredient on the label, in the order it is printed, with the
+   * strength printed next to it. Combination products (cold and flu capsules)
+   * carry three or four; the parser has to see all of them.
+   */
+  function findIngredients(text) {
+    const lower = text.toLowerCase();
+    const hits = [];
+    Object.entries(INGREDIENTS).forEach(([key, info]) => {
+      info.brands.forEach((alias) => {
+        const needle = alias.toLowerCase();
+        let from = 0;
+        while (true) {
+          const at = lower.indexOf(needle, from);
+          if (at === -1) break;
+          from = at + needle.length;
+          const before = lower.slice(Math.max(0, at - 1), at);
+          if (before && /[a-z]/.test(before)) continue; // inside another word
+          const window = text.slice(at + needle.length, at + needle.length + 48);
+          const m = window.match(/(\d+(?:[.,]\d+)?)\s*(mg|mcg|ug|g)\b/i);
+          const existing = hits.find((h) => h.key === key && Math.abs(h.index - at) < 3);
+          if (existing) continue;
+          hits.push({
+            key,
+            index: at,
+            mg: m ? parseFloat(m[1].replace(',', '.')) * (UNIT_TO_MG[m[2].toLowerCase()] || 1) : null,
+            unit: m ? m[2].toLowerCase() : null,
+            stated: m ? parseFloat(m[1].replace(',', '.')) : null,
+          });
+        }
+      });
+    });
+    hits.sort((a, b) => a.index - b.index);
+    // one entry per ingredient: the earliest mention that carries a strength,
+    // otherwise the earliest mention at all
+    const byKey = new Map();
+    hits.forEach((h) => {
+      const current = byKey.get(h.key);
+      if (!current) { byKey.set(h.key, h); return; }
+      if (current.mg == null && h.mg != null) byKey.set(h.key, h);
+    });
+    return Array.from(byKey.values()).sort((a, b) => a.index - b.index);
+  }
+
   function parseStrength(text) {
     const m = firstMatch(text, [
       /(\d+(?:[.,]\d+)?)\s*(mg|mcg|ug|g)\b/i,
@@ -430,11 +474,16 @@
     const lines = text.split('\n').map((l) => l.trim()).filter(Boolean);
     const name = (opts.name || lines[0] || 'Unnamed medicine').replace(/[.:]$/, '').slice(0, 120);
 
-    const ingredient = detectIngredient(text);
+    const found = findIngredients(text);
+    const ingredient = found.length ? found[0].key : detectIngredient(text);
     const ingredientInfo = ingredient ? INGREDIENTS[ingredient] : null;
     if (!ingredient) notes.push('Could not find a known active ingredient on this label.');
+    if (found.length > 1) notes.push(`${found.length} active ingredients on this label — the plan covers each one.`);
 
-    const strength = parseStrength(text);
+    let strength = parseStrength(text);
+    if (!strength && found.length && found[0].mg != null) {
+      strength = { value: found[0].stated, unit: found[0].unit || 'mg', mg: found[0].mg };
+    }
     if (!strength) notes.push('No strength (mg) found — check the box.');
 
     const dose = parseDoseAmount(text);
@@ -455,10 +504,35 @@
     const perDoseMg = strength && dose && dose.count ? strength.mg * dose.count : (strength ? strength.mg : null);
     const effectivePerDay = frequency.asNeeded ? (opts.assumedPerDay || 3) : frequency.perDay;
 
+    const count = dose && dose.count ? dose.count : 1;
+    const ingredients = found.map((h) => ({
+      key: h.key,
+      label: INGREDIENTS[h.key].label,
+      stated: h.stated,
+      unit: h.unit || 'mg',
+      mg: h.mg,
+      perDoseMg: h.mg != null ? h.mg * count : null,
+      dailyMg: h.mg != null && effectivePerDay ? h.mg * count * effectivePerDay : null,
+    }));
+    if (!ingredients.length && ingredient) {
+      ingredients.push({
+        key: ingredient,
+        label: INGREDIENTS[ingredient].label,
+        mg: strength ? strength.mg : null,
+        perDoseMg,
+        dailyMg: perDoseMg && effectivePerDay ? perDoseMg * effectivePerDay : null,
+      });
+    }
+    const ingredientSummary = ingredients.length
+      ? ingredients.map((i) => (i.mg != null ? `${i.label} ${i.stated != null ? i.stated : i.mg} ${i.unit}` : i.label)).join(' + ')
+      : null;
+
     const record = {
       id: opts.id || `med-${Math.random().toString(36).slice(2, 8)}`,
       name,
       ingredient,
+      ingredients,
+      ingredientSummary,
       ingredientLabel: ingredientInfo ? ingredientInfo.label : null,
       ingredientClass: ingredientInfo ? ingredientInfo.class : null,
       strength: strength ? { value: strength.value, unit: strength.unit, mg: strength.mg } : null,
@@ -565,14 +639,22 @@
     return { high: 3, moderate: 2, low: 1, info: 0 }[s] || 0;
   }
 
-  function dailyTotalMg(med) {
-    if (!med.perDoseMg || !med.effectivePerDay) return null;
-    return med.perDoseMg * med.effectivePerDay;
+  function dailyTotalMg(med, ingredientKey) {
+    if (!med.effectivePerDay) return null;
+    const list = med.ingredients || [];
+    if (ingredientKey) {
+      const hit = list.find((i) => i.key === ingredientKey);
+      if (hit && hit.dailyMg != null) return hit.dailyMg;
+    }
+    if (med.perDoseMg && med.effectivePerDay) return med.perDoseMg * med.effectivePerDay;
+    const first = list.find((i) => i.dailyMg != null);
+    return first ? first.dailyMg : null;
   }
 
-  function limitFor(med) {
-    if (med.maxDaily && med.maxDaily.mg) return med.maxDaily.mg;
-    const info = med.ingredient ? INGREDIENTS[med.ingredient] : null;
+  function limitFor(med, ingredientKey) {
+    const key = ingredientKey || med.ingredient;
+    if (med.maxDaily && med.maxDaily.mg && (!ingredientKey || ingredientKey === med.ingredient)) return med.maxDaily.mg;
+    const info = key ? INGREDIENTS[key] : null;
     return info ? info.maxDailyMg : null;
   }
 
@@ -584,55 +666,63 @@
     const list = (meds || []).filter(Boolean);
     const flags = [];
 
-    // 1. daily limit per medicine
+    // 1. daily limit, checked per active ingredient (combination products count each)
     list.forEach((med) => {
-      const total = dailyTotalMg(med);
-      const limit = limitFor(med);
-      if (total != null && limit != null && total > limit) {
-        const info = INGREDIENTS[med.ingredient];
+      (med.ingredients || []).forEach((ing) => {
+        const info = INGREDIENTS[ing.key];
+        if (!info || ing.dailyMg == null) return;
+        const limit = info.maxDailyMg;
+        if (!limit || ing.dailyMg <= limit) return;
         const ownMax = med.maxDaily && med.maxDaily.mg ? med.maxDaily.mg : null;
         const detail = ownMax && Math.abs(ownMax - limit) > 1
-          ? `The label says ${med.maxDaily.unit === 'mg' ? `${comma(ownMax)} mg` : `${med.maxDaily.value} ${med.maxDaily.unit}`} a day (${comma(ownMax)} mg), but taking ${med.dose ? `${med.dose.count} ${med.dose.unit}s` : 'the dose'} ${Math.round(med.effectivePerDay)} times works out to ${comma(total)} mg. Ask a pharmacist which limit to follow.`
-          : `Your directions add up to ${comma(total)} mg a day. The safe limit is ${comma(limit)} mg${info ? ` (${info.maxDailyNote})` : ''}.`;
+          ? `The label says ${med.maxDaily.unit === 'mg' ? `${comma(ownMax)} mg` : `${med.maxDaily.value} ${med.maxDaily.unit}`} a day (${comma(ownMax)} mg), but taking ${med.dose ? `${med.dose.count} ${med.dose.unit}s` : 'the dose'} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`
+          : `Your directions add up to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()} a day. The safe limit is ${comma(limit)} mg (${info.maxDailyNote}).`;
         flags.push({
           severity: 'high',
           code: 'daily-limit',
-          title: `${med.name}: more than the daily limit`,
+          title: `${med.name}: more than the daily limit for ${info.label.toLowerCase()}`,
           detail,
           meds: [med.id],
         });
-      }
+      });
     });
 
     // 2. same active ingredient in two products
     const byIngredient = {};
     list.forEach((med) => {
-      if (!med.ingredient) return;
-      (byIngredient[med.ingredient] = byIngredient[med.ingredient] || []).push(med);
+      (med.ingredients || []).forEach((ing) => {
+        (byIngredient[ing.key] = byIngredient[ing.key] || []).push(med);
+      });
     });
     Object.entries(byIngredient).forEach(([ing, group]) => {
-      if (group.length < 2) return;
-      const totalMg = group.reduce((sum, m) => sum + (dailyTotalMg(m) || 0), 0);
-      const limit = INGREDIENTS[ing] ? INGREDIENTS[ing].maxDailyMg : null;
+      const unique = group.filter((m, i) => group.indexOf(m) === i);
+      if (unique.length < 2) return;
+      const info = INGREDIENTS[ing];
+      const totalMg = unique.reduce((sum, m) => {
+        const hit = (m.ingredients || []).find((i) => i.key === ing);
+        return sum + (hit && hit.dailyMg ? hit.dailyMg : 0);
+      }, 0);
+      const limit = info ? info.maxDailyMg : null;
       const danger = totalMg > 0 && limit && totalMg > limit;
       flags.push({
         severity: danger ? 'high' : 'moderate',
         code: 'duplicate-ingredient',
-        title: `Same ingredient twice: ${INGREDIENTS[ing] ? INGREDIENTS[ing].label : ing}`,
+        title: `Same ingredient twice: ${info ? info.label : ing}`,
         detail:
-          `${group.map((m) => m.name).join(' + ')} contain the same active ingredient.` +
-          (totalMg ? ` Together that is ${Math.round(totalMg)} mg a day` : '') +
-          (limit ? ` against a ${Math.round(limit)} mg limit.` : '.') +
+          `${unique.map((m) => m.name).join(' + ')} all contain ${info ? info.label.toLowerCase() : ing}.` +
+          (totalMg ? ` Together that is ${comma(totalMg)} mg a day` : '') +
+          (limit ? ` against a ${comma(limit)} mg limit.` : '.') +
           ' Pick one product unless a pharmacist says otherwise.',
-        meds: group.map((m) => m.id),
+        meds: unique.map((m) => m.id),
       });
     });
 
     // 3. known interactions
-    const present = new Set(list.map((m) => m.ingredient).filter(Boolean));
+    const present = new Set();
+    list.forEach((m) => (m.ingredients || []).forEach((i) => present.add(i.key)));
     INTERACTIONS.forEach((rule) => {
       if (present.has(rule.pair[0]) && present.has(rule.pair[1])) {
-        const involved = list.filter((m) => m.ingredient === rule.pair[0] || m.ingredient === rule.pair[1]);
+        const involved = list.filter((m) => (m.ingredients || []).some((i) => rule.pair.indexOf(i.key) >= 0));
         flags.push({
           severity: rule.severity,
           code: rule.code,
@@ -645,8 +735,8 @@
 
     // 4. spacing rules
     SPACING.forEach((rule) => {
-      const a = list.filter((m) => m.ingredient === rule.ingredient);
-      const b = list.filter((m) => rule.with.includes(m.ingredient));
+      const a = list.filter((m) => (m.ingredients || []).some((i) => i.key === rule.ingredient));
+      const b = list.filter((m) => (m.ingredients || []).some((i) => rule.with.indexOf(i.key) >= 0));
       if (a.length && b.length) {
         flags.push({
           severity: 'moderate',
@@ -659,7 +749,7 @@
     });
 
     // 5. sedative load
-    const sedating = list.filter((m) => m.ingredient && INGREDIENTS[m.ingredient] && INGREDIENTS[m.ingredient].sedating);
+    const sedating = list.filter((m) => (m.ingredients || []).some((i) => INGREDIENTS[i.key] && INGREDIENTS[i.key].sedating));
     if (sedating.length >= 2) {
       flags.push({
         severity: 'high',
@@ -671,7 +761,7 @@
     }
 
     // 6. blood pressure load
-    const pressors = list.filter((m) => m.ingredient && INGREDIENTS[m.ingredient] && INGREDIENTS[m.ingredient].raisesBloodPressure);
+    const pressors = list.filter((m) => (m.ingredients || []).some((i) => INGREDIENTS[i.key] && INGREDIENTS[i.key].raisesBloodPressure));
     if (pressors.length) {
       flags.push({
         severity: 'info',
@@ -736,10 +826,20 @@
     const freq = med.frequency || {};
 
     const perDose = med.perDoseMg;
+    const multi = (med.ingredients || []).length > 1;
     const perDoseText = perDose && med.dose && med.dose.count > 1 ? `${comma(perDose)} mg in total` : strength;
-    if (amount && perDoseText) out.push(`Take ${amount} (${perDoseText}) by mouth.`);
+    if (amount && multi) out.push(`Take ${amount} by mouth.`);
+    else if (amount && perDoseText) out.push(`Take ${amount} (${perDoseText}) by mouth.`);
     else if (amount) out.push(`Take ${amount} by mouth.`);
     else if (strength) out.push(`This product contains ${strength} per dose.`);
+
+    if (multi) {
+      const parts = (med.ingredients || []).map((i) => {
+        const perDose = i.mg != null && med.dose && med.dose.count ? i.mg * med.dose.count : i.mg;
+        return perDose != null ? `${comma(perDose)} mg ${INGREDIENTS[i.key].label.toLowerCase()}` : INGREDIENTS[i.key].label.toLowerCase();
+      });
+      out.push(`Each dose carries ${parts.slice(0, -1).join(', ')}${parts.length > 1 ? ' and ' : ''}${parts[parts.length - 1]}.`);
+    }
 
     if (freq.asNeeded) {
       out.push('Take it only when you need it.');
@@ -755,11 +855,21 @@
       out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
     }
 
-    const limit = limitFor(med);
-    if (limit) {
+    const limitLines = [];
+    (med.ingredients || []).forEach((ing) => {
+      const info = INGREDIENTS[ing.key];
+      if (!info || !info.maxDailyMg) return;
+      const note = info.maxDailyNote && !info.maxDailyNote.startsWith(String(info.maxDailyMg / 1000).replace('.0', ''))
+        ? ''
+        : '';
+      limitLines.push(`Stay under ${comma(info.maxDailyMg)} mg of ${info.label.toLowerCase()} a day.`);
+    });
+    if (!limitLines.length) {
+      const limit = limitFor(med);
       const info = med.ingredient ? INGREDIENTS[med.ingredient] : null;
-      out.push(`Stay under ${comma(limit)} mg a day${info ? ` (${info.maxDailyNote})` : ''}.`);
+      if (limit) limitLines.push(`Stay under ${comma(limit)} mg a day${info ? ` (${info.maxDailyNote})` : ''}.`);
     }
+    limitLines.slice(0, 3).forEach((line) => out.push(line));
 
     if (med.timing && med.timing.withFood) out.push('Take it with food.');
     if (med.timing && med.timing.emptyStomach) out.push('Take it on an empty stomach.');

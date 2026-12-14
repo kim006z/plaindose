@@ -63,9 +63,11 @@
     $('card').hidden = false;
 
     $('med-name').textContent = med.name;
-    $('med-ingredient').textContent = med.ingredientLabel
-      ? `${med.ingredientLabel} · ${med.ingredientClass}`
-      : 'Active ingredient not recognised';
+    $('med-ingredient').textContent = med.ingredientSummary
+      ? `${med.ingredientSummary}`
+      : med.ingredientLabel
+        ? `${med.ingredientLabel} · ${med.ingredientClass}`
+        : 'Active ingredient not recognised';
     const conf = $('med-confidence');
     conf.textContent = confidenceLabel(med);
     conf.style.background = med.confidence === 'high' ? 'var(--teal-soft)' : med.confidence === 'medium' ? 'var(--moderate-bg)' : 'var(--high-bg)';

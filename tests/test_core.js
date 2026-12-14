@@ -492,5 +492,84 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
     close(PD.limitFor(PD.parseLabel(TYLENOL)), 3000);
   });
 
+
+  // ------------------------------------------------------------- combination products
+
+  const NYQUIL = `Vicks NyQuil Cold & Flu
+Active ingredients (in each capsule): Acetaminophen 325 mg, Dextromethorphan HBr 15 mg, Doxylamine succinate 6.25 mg
+Directions: take 2 capsules at bedtime. Do not take more than 4 capsules in 24 hours.
+Warnings: Do not use with any other product containing acetaminophen. May cause drowsiness.`;
+
+  test('reads all three active ingredients of a combination product', () => {
+    const med = PD.parseLabel(NYQUIL);
+    eq(med.ingredients.length, 3);
+  });
+
+  test('keeps the printed order of the ingredients', () => {
+    const med = PD.parseLabel(NYQUIL);
+    eq(med.ingredients.map((i) => i.key).join(','), 'acetaminophen,dextromethorphan,doxylamine');
+  });
+
+  test('reads each ingredient strength separately', () => {
+    const med = PD.parseLabel(NYQUIL);
+    const map = Object.fromEntries(med.ingredients.map((i) => [i.key, i.mg]));
+    close(map.acetaminophen, 325);
+    close(map.dextromethorphan, 15);
+    close(map.doxylamine, 6.25, 0.001);
+  });
+
+  test('multiplies every ingredient by the dose count', () => {
+    const med = PD.parseLabel(NYQUIL);
+    const map = Object.fromEntries(med.ingredients.map((i) => [i.key, i.perDoseMg]));
+    close(map.acetaminophen, 650);
+    close(map.dextromethorphan, 30);
+  });
+
+  test('lists the combination strengths for the UI', () => {
+    ok(PD.parseLabel(NYQUIL).ingredientSummary.indexOf('Acetaminophen') >= 0);
+  });
+
+  test('names every ingredient in the plain summary', () => {
+    const text = PD.plainSummary(PD.parseLabel(NYQUIL)).join(' ');
+    ok(text.indexOf('acetaminophen') >= 0 && text.indexOf('doxylamine') >= 0);
+  });
+
+  test('says "each dose carries" for a combination product', () => {
+    const text = PD.plainSummary(PD.parseLabel(NYQUIL)).join(' ');
+    ok(text.indexOf('Each dose carries') >= 0);
+  });
+
+  test('flags a combination product added to a product with the same ingredient', () => {
+    const meds = [PD.parseLabel(TYLENOL, { name: 'Tylenol' }), PD.parseLabel(NYQUIL, { name: 'NyQuil' })];
+    const plan = PD.checkPlan(meds);
+    ok(plan.flags.some((f) => f.code === 'duplicate-ingredient'));
+  });
+
+  test('the duplicate flag for a combination names the shared ingredient', () => {
+    const meds = [PD.parseLabel(TYLENOL, { name: 'Tylenol' }), PD.parseLabel(NYQUIL, { name: 'NyQuil' })];
+    const flag = PD.checkPlan(meds).flags.find((f) => f.code === 'duplicate-ingredient');
+    ok(flag.title.indexOf('Acetaminophen') >= 0);
+  });
+
+  test('adds the two products mg for the shared ingredient', () => {
+    const meds = [PD.parseLabel(TYLENOL, { name: 'Tylenol' }), PD.parseLabel(NYQUIL, { name: 'NyQuil' })];
+    const flag = PD.checkPlan(meds).flags.find((f) => f.code === 'duplicate-ingredient');
+    ok(flag.detail.indexOf('4,650 mg') >= 0);
+  });
+
+  test('flags the sedation load of a nighttime cold medicine with an antihistamine', () => {
+    const meds = [PD.parseLabel(NYQUIL), PD.parseLabel(BENADRYL)];
+    ok(PD.checkPlan(meds).flags.some((f) => f.code === 'sedation-load'));
+  });
+
+  test('warns about drowsiness for a combination with doxylamine', () => {
+    ok(PD.plainSummary(PD.parseLabel(NYQUIL)).join(' ').toLowerCase().indexOf('drowsy') >= 0);
+  });
+
+  test('reports each ingredient limit on a combination product', () => {
+    const text = PD.plainSummary(PD.parseLabel(NYQUIL)).join(' ');
+    ok(text.indexOf('3,000 mg') >= 0);
+  });
+
   globalThis.__plaindoseResults = { results, passed, failed, total: passed + failed };
 })();
