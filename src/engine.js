@@ -681,7 +681,7 @@
         const ownMax = med.maxDaily && med.maxDaily.mg ? med.maxDaily.mg : null;
         const detail = ownMax && Math.abs(ownMax - limit) > 1
           ? `The label says ${med.maxDaily.unit === 'mg' ? `${comma(ownMax)} mg` : `${med.maxDaily.value} ${med.maxDaily.unit}`} a day (${comma(ownMax)} mg), but taking ${med.dose ? `${med.dose.count} ${med.dose.unit}s` : 'the dose'} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`
-          : `Your directions add up to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()} a day. The safe limit is ${comma(limit)} mg (${info.maxDailyNote}).`;
+          : `Your directions add up to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()} a day. The safe limit is ${comma(limit)} mg${info.maxDailyNote && !info.maxDailyNote.startsWith(comma(limit)) ? ` (${info.maxDailyNote})` : ''}.`;
         flags.push({
           severity: 'high',
           code: 'daily-limit',
@@ -905,7 +905,7 @@
     const questions = [];
     const res = plan || { flags: [] };
     res.flags.filter((f) => f.meds && f.meds.includes(med.id)).forEach((f) => {
-      questions.push(`About "${f.title}": ${f.detail}`);
+      questions.push(`Is this right for me? ${f.detail}`);
     });
     if ((med.notes || []).length) {
       questions.push('This label was hard to read automatically — can you check the directions with me?');
