@@ -7,7 +7,7 @@ PlainDose turns an over-the-counter medicine label into a plan a person can actu
 It runs entirely in the browser. No account, no server, no tracking.
 
 - Live app: https://kim006z.github.io/plaindose/
-- Demo video: https://youtu.be/PLACEHOLDER
+- Demo video: https://youtu.be/-gPRosFWQjk
 - Built for **SLAY HACKS 2026** (Open Ended, Machine Learning/AI)
 
 ---

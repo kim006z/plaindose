@@ -4,7 +4,7 @@
 
 **Track:** Open Ended (AI for real problems)
 
-**Video:** [demo](https://youtu.be/PLACEHOLDER) (1:45) · **Live app:** https://kim006z.github.io/plaindose/ · **Code:** https://github.com/kim006z/plaindose
+**Video:** [demo](https://youtu.be/-gPRosFWQjk) (1:45) · **Live app:** https://kim006z.github.io/plaindose/ · **Code:** https://github.com/kim006z/plaindose
 
 ---
 
