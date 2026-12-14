@@ -114,6 +114,12 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
     ok(PD.parseLabel(BENADRYL).frequency.asNeeded);
   });
 
+  test('reads "at bedtime" as one dose a day', () => {
+    const med = PD.parseLabel('NyQuil\nAcetaminophen 325 mg\nDirections: take 2 capsules at bedtime.');
+    eq(med.frequency.perDay, 1);
+    eq(med.confidence, 'high');
+  });
+
   test('marks an as-needed medicine with no fixed per-day count', () => {
     eq(PD.parseLabel(BENADRYL).frequency.perDay, null);
   });

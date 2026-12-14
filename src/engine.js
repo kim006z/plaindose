@@ -404,6 +404,7 @@
     if (/three times\s*(?:a|per)?\s*(?:day|daily)/.test(lower)) return { perDay: 3, asNeeded: false, source: 'three times a day' };
     if (/four times\s*(?:a|per)?\s*(?:day|daily)/.test(lower)) return { perDay: 4, asNeeded: false, source: 'four times a day' };
     if (/(once|one time)\s*(?:a|per)?\s*(?:day|daily)/.test(lower)) return { perDay: 1, asNeeded: false, source: 'once a day' };
+    if (/at bedtime|before bed|at night/.test(lower)) return { perDay: 1, asNeeded: false, bedtime: true, source: 'at bedtime' };
     if (/\bdaily\b/.test(lower)) return { perDay: 1, asNeeded: false, source: 'daily' };
     return { perDay: null, asNeeded: false, source: null };
   }
