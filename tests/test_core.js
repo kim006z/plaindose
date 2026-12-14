@@ -390,17 +390,17 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
 
   test('writes a first sentence with amount and strength', () => {
     const s = PD.plainSummary(PD.parseLabel(TYLENOL));
-    eq(s[0], 'Take 2 tablets (500 mg) by mouth.');
+    eq(s[0], 'Take 2 tablets (1,000 mg in total) by mouth.');
   });
 
   test('states the daily total in the summary', () => {
     const s = PD.plainSummary(PD.parseLabel(TYLENOL)).join(' ');
-    ok(s.indexOf('4000 mg') >= 0 || s.indexOf('4,000 mg') >= 0);
+    ok(s.indexOf('4,000 mg') >= 0);
   });
 
   test('states the daily limit in the summary', () => {
     const s = PD.plainSummary(PD.parseLabel(TYLENOL)).join(' ');
-    ok(s.indexOf('3000 mg') >= 0 || s.indexOf('3,000 mg') >= 0);
+    ok(s.indexOf('3,000 mg') >= 0);
   });
 
   test('mentions food when the label does', () => {

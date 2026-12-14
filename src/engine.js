@@ -556,6 +556,11 @@
 
   // ---------------------------------------------------------------- safety checks
 
+  function comma(n) {
+    const rounded = Math.round(n);
+    return String(rounded).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
   function severityRank(s) {
     return { high: 3, moderate: 2, low: 1, info: 0 }[s] || 0;
   }
@@ -585,11 +590,15 @@
       const limit = limitFor(med);
       if (total != null && limit != null && total > limit) {
         const info = INGREDIENTS[med.ingredient];
+        const ownMax = med.maxDaily && med.maxDaily.mg ? med.maxDaily.mg : null;
+        const detail = ownMax && Math.abs(ownMax - limit) > 1
+          ? `The label says ${med.maxDaily.unit === 'mg' ? `${comma(ownMax)} mg` : `${med.maxDaily.value} ${med.maxDaily.unit}`} a day (${comma(ownMax)} mg), but taking ${med.dose ? `${med.dose.count} ${med.dose.unit}s` : 'the dose'} ${Math.round(med.effectivePerDay)} times works out to ${comma(total)} mg. Ask a pharmacist which limit to follow.`
+          : `Your directions add up to ${comma(total)} mg a day. The safe limit is ${comma(limit)} mg${info ? ` (${info.maxDailyNote})` : ''}.`;
         flags.push({
           severity: 'high',
           code: 'daily-limit',
           title: `${med.name}: more than the daily limit`,
-          detail: `Your directions add up to ${Math.round(total)} mg a day. The safe limit is ${Math.round(limit)} mg${info ? ` (${info.maxDailyNote})` : ''}.`,
+          detail,
           meds: [med.id],
         });
       }
@@ -726,7 +735,9 @@
     const strength = formatStrength(med);
     const freq = med.frequency || {};
 
-    if (amount && strength) out.push(`Take ${amount} (${strength}) by mouth.`);
+    const perDose = med.perDoseMg;
+    const perDoseText = perDose && med.dose && med.dose.count > 1 ? `${comma(perDose)} mg in total` : strength;
+    if (amount && perDoseText) out.push(`Take ${amount} (${perDoseText}) by mouth.`);
     else if (amount) out.push(`Take ${amount} by mouth.`);
     else if (strength) out.push(`This product contains ${strength} per dose.`);
 
@@ -741,13 +752,13 @@
     }
 
     if (med.perDoseMg && med.effectivePerDay) {
-      out.push(`That is up to ${Math.round(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
+      out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
     }
 
     const limit = limitFor(med);
     if (limit) {
       const info = med.ingredient ? INGREDIENTS[med.ingredient] : null;
-      out.push(`Stay under ${Math.round(limit)} mg a day${info ? ` (${info.maxDailyNote})` : ''}.`);
+      out.push(`Stay under ${comma(limit)} mg a day${info ? ` (${info.maxDailyNote})` : ''}.`);
     }
 
     if (med.timing && med.timing.withFood) out.push('Take it with food.');
