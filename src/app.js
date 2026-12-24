@@ -193,7 +193,7 @@
 
   // ------------------------------------------------------------------ AI explanation
 
-  const MODELS = ['gemini-flash-latest', 'gemini-3.5-flash', 'gemini-flash-lite-latest', 'gemini-3.1-flash-lite'];
+  const MODELS = ['gemini-3.5-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest', 'gemini-flash-lite-latest'];
 
   function buildPrompt(med, summary, lang) {
     return [
@@ -246,8 +246,8 @@
           const detail = await res.text();
           lastError = new Error(`AI request failed (${res.status}): ${detail.slice(0, 160)}`);
           if (!firstError) firstError = lastError;
-          // a busy or rate-limited model is worth retrying on the next one
-          if (res.status === 429 || res.status >= 500) continue;
+          // a busy, rate-limited or picky model is worth retrying on the next one
+          if (res.status === 429 || res.status >= 500 || res.status === 400) continue;
           break;
         }
         const data = await res.json();
