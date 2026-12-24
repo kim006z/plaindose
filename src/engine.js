@@ -640,10 +640,19 @@
 
   function comma(n) {
     if (!isFinite(n)) return String(n);
-    const value = Math.abs(n - Math.round(n)) > 1e-9 ? Math.round(n * 10) / 10 : Math.round(n);
+    const abs = Math.abs(n);
+    const value = Math.abs(abs - Math.round(abs)) > 1e-9
+      ? (abs < 1 ? Math.round(n * 1000) / 1000 : Math.round(n * 10) / 10)
+      : Math.round(n);
     const [whole, frac] = String(value).split('.');
     const spaced = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
     return frac ? `${spaced}.${frac}` : spaced;
+  }
+
+  // Small doses read better in mcg: 0.05 mg is 50 mcg.
+  function mgText(mg) {
+    if (mg != null && Math.abs(mg) < 1) return `${comma(mg * 1000)} mcg`;
+    return `${comma(mg)} mg`;
   }
 
   function pluralUnit(count, unit) {
@@ -692,14 +701,14 @@
         if (!limit || ing.dailyMg <= limit) return;
         const ownMax = med.maxDaily && med.maxDaily.mg ? med.maxDaily.mg : null;
         const ownMaxText = med.maxDaily && med.maxDaily.unit !== 'mg'
-          ? `${med.maxDaily.value} ${pluralUnit(med.maxDaily.value, med.maxDaily.unit)} (${comma(ownMax)} mg)`
-          : `${comma(ownMax)} mg`;
+          ? `${med.maxDaily.value} ${pluralUnit(med.maxDaily.value, med.maxDaily.unit)} (${mgText(ownMax)})`
+          : mgText(ownMax);
         const doseText = med.dose ? `${med.dose.count} ${pluralUnit(med.dose.count, med.dose.unit)}` : 'the dose';
         const detail = ownMax && Math.abs(ownMax - limit) > 1
           ? (ownMax > limit
-            ? `The label allows up to ${ownMaxText} a day, which is above the ${comma(limit)} mg daily limit for ${info.label.toLowerCase()}. Taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg. Ask a pharmacist which limit to follow.`
-            : `The label says up to ${ownMaxText} a day, but taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`)
-          : `Your directions add up to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()} a day. The safe limit is ${comma(limit)} mg${info.maxDailyNote && !info.maxDailyNote.startsWith(comma(limit)) ? ` (${info.maxDailyNote})` : ''}.`;
+            ? `The label allows up to ${ownMaxText} a day, which is above the ${mgText(limit)} daily limit for ${info.label.toLowerCase()}. Taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${mgText(ing.dailyMg)}. Ask a pharmacist which limit to follow.`
+            : `The label says up to ${ownMaxText} a day, but taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${mgText(ing.dailyMg)} of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`)
+          : `Your directions add up to ${mgText(ing.dailyMg)} of ${info.label.toLowerCase()} a day. The safe limit is ${mgText(limit)}${info.maxDailyNote && !info.maxDailyNote.startsWith(comma(limit)) ? ` (${info.maxDailyNote})` : ''}.`;
         flags.push({
           severity: 'high',
           code: 'daily-limit',
@@ -877,13 +886,13 @@
     if (multi && (med.ingredients || []).length) {
       const first = med.ingredients[0];
       if (first.dailyMg != null) {
-        out.push(`That is up to ${comma(first.dailyMg)} mg of ${INGREDIENTS[first.key].label.toLowerCase()} in a day.`);
+        out.push(`That is up to ${mgText(first.dailyMg)} of ${INGREDIENTS[first.key].label.toLowerCase()} in a day.`);
       }
     } else if (med.perDoseMg && med.effectivePerDay) {
       if (freq.asNeeded && med.maxDaily && med.maxDaily.mg) {
-        out.push(`The label allows up to ${comma(med.maxDaily.mg)} mg in a day.`);
+        out.push(`The label allows up to ${mgText(med.maxDaily.mg)} in a day.`);
       } else {
-        out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
+        out.push(`That is up to ${mgText(med.perDoseMg * med.effectivePerDay)} in a day.`);
       }
     }
 
@@ -894,12 +903,12 @@
       const note = info.maxDailyNote && !info.maxDailyNote.startsWith(String(info.maxDailyMg / 1000).replace('.0', ''))
         ? ''
         : '';
-      limitLines.push(`Stay under ${comma(info.maxDailyMg)} mg of ${info.label.toLowerCase()} a day.`);
+      limitLines.push(`Stay under ${mgText(info.maxDailyMg)} of ${info.label.toLowerCase()} a day.`);
     });
     if (!limitLines.length) {
       const limit = limitFor(med);
       const info = med.ingredient ? INGREDIENTS[med.ingredient] : null;
-      if (limit) limitLines.push(`Stay under ${comma(limit)} mg a day${info ? ` (${info.maxDailyNote})` : ''}.`);
+      if (limit) limitLines.push(`Stay under ${mgText(limit)} a day${info ? ` (${info.maxDailyNote})` : ''}.`);
     }
     limitLines.slice(0, 3).forEach((line) => out.push(line));
 

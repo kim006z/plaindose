@@ -444,6 +444,12 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
     ok(s.indexOf('8,000 mg') >= 0);
   });
 
+  test('keeps a microgram dose exact in the daily total', () => {
+    const s = PD.plainSummary(PD.parseLabel(SYNTHROID)).join(' ');
+    ok(s.indexOf('50 mcg') >= 0);
+    notOk(s.indexOf('0.1 mg') >= 0);
+  });
+
   test('warns about the liver in plain words', () => {
     const s = PD.plainSummary(PD.parseLabel(TYLENOL)).join(' ');
     ok(s.indexOf('liver') >= 0);
