@@ -7,7 +7,7 @@ PlainDose turns an over-the-counter medicine label into a plan a person can actu
 It runs entirely in the browser. No account, no server, no tracking.
 
 - Live app: https://kim006z.github.io/plaindose/
-- Demo video: https://youtu.be/-gPRosFWQjk
+- Demo video: https://youtu.be/hul_S3zbmqs (screen recording of the live app)
 - Built for **SLAY HACKS 2026** (Open Ended, Machine Learning/AI)
 
 ---
@@ -71,7 +71,7 @@ The engine never throws. A label it cannot read comes back with `confidence: 'lo
 
 Written by me for this hackathon: the parser, the scheduler, the safety rules and their data, the plain-language writer, the UI, the test suite, the CI workflow and the demo script (all files in `src/`, `tests/`, `tools/`, `data/`).
 
-Tools used: vanilla JavaScript, HTML and CSS with no framework and no build step; QuickJS through the `quickjs` Python package to run the same engine file in the test runner; GitHub Actions for CI; the Gemini API (`gemini-2.5-flash` family) for the optional explanation step; Pillow and ffmpeg for the demo video.
+Tools used: vanilla JavaScript, HTML and CSS with no framework and no build step; QuickJS through the `quickjs` Python package to run the same engine file in the test runner; GitHub Actions for CI; the Gemini API (free Google AI Studio key) for the optional explanation step; Playwright (Chromium) and ffmpeg for the demo screen recording.
 
 ## Layout
 
@@ -83,7 +83,7 @@ src/style.css         styling, print styles
 data/samples.js       eight real-world sample labels
 tests/test_core.js    99 tests against src/engine.js
 tests/run_tests.py    runner (QuickJS)
-tools/make_demo.py    builds docs/demo.mp4 from real screenshots
+tools/record_live_demo.py  records the live app in Chromium for the demo video
 docs/submission.md    the Devpost write-up
 ```
 
