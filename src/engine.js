@@ -454,7 +454,9 @@
     }
     const joined = out.join(' ');
     const flags = {
-      liver: /liver/i.test(joined),
+      // "Ask a doctor if you have liver disease" is a caution, not a liver-damage
+      // warning; only an actual liver warning counts.
+      liver: /(liver\s*(?:warning|damage|injury|failure|problem)|harm\s+(?:the\s+|your\s+)?liver)/i.test(joined),
       stomachBleeding: /(stomach bleeding|ulcer|bloody|black stool)/i.test(joined),
       pregnancy: /pregnan/i.test(joined),
       alcohol: /alcohol/i.test(joined),
@@ -644,6 +646,12 @@
     return frac ? `${spaced}.${frac}` : spaced;
   }
 
+  function pluralUnit(count, unit) {
+    const u = String(unit || '');
+    if (Math.abs(count - 1) < 1e-9 || /s$/.test(u)) return u;
+    return `${u}s`;
+  }
+
   function severityRank(s) {
     return { high: 3, moderate: 2, low: 1, info: 0 }[s] || 0;
   }
@@ -683,8 +691,14 @@
         const limit = info.maxDailyMg;
         if (!limit || ing.dailyMg <= limit) return;
         const ownMax = med.maxDaily && med.maxDaily.mg ? med.maxDaily.mg : null;
+        const ownMaxText = med.maxDaily && med.maxDaily.unit !== 'mg'
+          ? `${med.maxDaily.value} ${pluralUnit(med.maxDaily.value, med.maxDaily.unit)} (${comma(ownMax)} mg)`
+          : `${comma(ownMax)} mg`;
+        const doseText = med.dose ? `${med.dose.count} ${pluralUnit(med.dose.count, med.dose.unit)}` : 'the dose';
         const detail = ownMax && Math.abs(ownMax - limit) > 1
-          ? `The label says ${med.maxDaily.unit === 'mg' ? `${comma(ownMax)} mg` : `${med.maxDaily.value} ${med.maxDaily.unit}`} a day (${comma(ownMax)} mg), but taking ${med.dose ? `${med.dose.count} ${med.dose.unit}s` : 'the dose'} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`
+          ? (ownMax > limit
+            ? `The label allows up to ${ownMaxText} a day, which is above the ${comma(limit)} mg daily limit for ${info.label.toLowerCase()}. Taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg. Ask a pharmacist which limit to follow.`
+            : `The label says up to ${ownMaxText} a day, but taking ${doseText} ${Math.round(med.effectivePerDay)} times works out to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()}. Ask a pharmacist which limit to follow.`)
           : `Your directions add up to ${comma(ing.dailyMg)} mg of ${info.label.toLowerCase()} a day. The safe limit is ${comma(limit)} mg${info.maxDailyNote && !info.maxDailyNote.startsWith(comma(limit)) ? ` (${info.maxDailyNote})` : ''}.`;
         flags.push({
           severity: 'high',
@@ -866,7 +880,11 @@
         out.push(`That is up to ${comma(first.dailyMg)} mg of ${INGREDIENTS[first.key].label.toLowerCase()} in a day.`);
       }
     } else if (med.perDoseMg && med.effectivePerDay) {
-      out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
+      if (freq.asNeeded && med.maxDaily && med.maxDaily.mg) {
+        out.push(`The label allows up to ${comma(med.maxDaily.mg)} mg in a day.`);
+      } else {
+        out.push(`That is up to ${comma(med.perDoseMg * med.effectivePerDay)} mg in a day.`);
+      }
     }
 
     const limitLines = [];

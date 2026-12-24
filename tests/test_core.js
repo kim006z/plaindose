@@ -169,6 +169,12 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
     ok(PD.parseLabel(BENADRYL).warnings.flags.driving);
   });
 
+  test('a liver-disease caution is not a liver warning', () => {
+    const med = PD.parseLabel('Claritin 24 Hour\nLoratadine 10 mg\nDirections: take 1 tablet once daily.\nWarnings: Ask a doctor before use if you have liver or kidney disease.');
+    notOk(med.warnings.flags.liver);
+    notOk(PD.plainSummary(med).join(' ').toLowerCase().indexOf('harm the liver') >= 0);
+  });
+
   test('computes mg per dose from strength times tablets', () => {
     close(PD.parseLabel(TYLENOL).perDoseMg, 1000);
   });
@@ -288,6 +294,15 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
   test('the summary status becomes stop when a high flag exists', () => {
     const med = PD.parseLabel('PainAway\nAcetaminophen 500 mg\nTake 2 tablets 4 times a day.');
     eq(PD.checkPlan([med]).summary.status, 'stop');
+  });
+
+  test('a daily-limit flag against the label maximum is grammatical', () => {
+    const med = PD.parseLabel('Benadryl Allergy 25 mg\nDiphenhydramine HCl 25 mg\nDirections: take 1 tablet every 4 to 6 hours as needed.\nDo not take more than 6 tablets in 24 hours.');
+    const flag = PD.checkPlan([med]).flags.find((f) => f.code === 'daily-limit');
+    ok(flag.detail.indexOf('6 tablets') >= 0);
+    ok(flag.detail.indexOf('1 tablet ') >= 0);
+    notOk(flag.detail.indexOf('1 tablets') >= 0);
+    notOk(flag.detail.indexOf('6 tablet ') >= 0);
   });
 
   test('flags the same ingredient in two products', () => {
@@ -422,6 +437,11 @@ Directions: take 1 tablet once daily on an empty stomach, 30 minutes before brea
   test('says the medicine is as needed', () => {
     const s = PD.plainSummary(PD.parseLabel(BENADRYL)).join(' ');
     ok(s.indexOf('only when you need it') >= 0);
+  });
+
+  test('an as-needed medicine quotes the printed 24-hour maximum', () => {
+    const s = PD.plainSummary(PD.parseLabel(CALCIUM)).join(' ');
+    ok(s.indexOf('8,000 mg') >= 0);
   });
 
   test('warns about the liver in plain words', () => {

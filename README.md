@@ -50,7 +50,7 @@ pip install quickjs
 python3 tests/run_tests.py
 ```
 
-`95/95 passed, 0 failed.`
+`98/98 passed, 0 failed.`
 
 ## How the checking works
 
@@ -81,7 +81,7 @@ src/engine.js         parsing, scheduling, safety checks, plain language (the te
 src/app.js            UI wiring
 src/style.css         styling, print styles
 data/samples.js       eight real-world sample labels
-tests/test_core.js    95 tests against src/engine.js
+tests/test_core.js    98 tests against src/engine.js
 tests/run_tests.py    runner (QuickJS)
 tools/make_demo.py    builds docs/demo.mp4 from real screenshots
 docs/submission.md    the Devpost write-up
