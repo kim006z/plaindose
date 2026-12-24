@@ -67,6 +67,9 @@ p { margin: .3rem 0; }
   .layout { padding: 1rem 1rem 2rem; }
   .footer { padding: 0 1rem 2.5rem; }
 }
+@media (max-width: 420px) {
+  .topbar-actions button { flex: 1 1 auto; }
+}
 
 .panel {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -86,7 +89,7 @@ textarea:focus, input:focus, select:focus, button:focus-visible {
 .row.wrap { flex-wrap: wrap; }
 label { font-size: .82rem; font-weight: 600; color: var(--ink-soft); display: block; margin-top: .6rem; }
 
-button { font: inherit; border-radius: 10px; padding: .6rem 1rem; cursor: pointer; border: 1px solid transparent; }
+button { font: inherit; border-radius: 10px; padding: .6rem 1rem; cursor: pointer; border: 1px solid transparent; white-space: nowrap; }
 button.primary { background: var(--teal); color: #fff; font-weight: 600; }
 button.primary:hover { background: var(--teal-dark); }
 button.ghost { background: #fff; border-color: var(--line); color: var(--ink); }
