@@ -176,8 +176,9 @@
     const plan = PD.checkPlan(state.list);
     const banner = document.createElement('div');
     banner.className = `status-banner ${plan.summary.status}`;
+    const together = state.list.length > 1 ? ' these together' : ' this';
     const headline = plan.summary.status === 'stop'
-      ? 'Stop and ask a pharmacist before taking these together.'
+      ? `Stop and ask a pharmacist before taking${together}.`
       : plan.summary.status === 'check'
         ? 'Worth checking with a pharmacist.'
         : 'No known clash in this list.';
